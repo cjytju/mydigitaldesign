@@ -1,1 +1,13 @@
-# mydigitaldesign
+# 数字系统设计 · 第 3 组
+
+## 实验一　逻辑门与 32 位 ALU
+
+在 Vivado 2018.3 中打开下列工程。保留各工程与平台 IP 的相对位置，目标板为 PYNQ-Z2（xc7z020clg400-1）。
+
+| 工程 | 行为仿真顶层 |
+| --- | --- |
+| [逻辑门](Lab1/vivado_project/logic_gates/logic_gates.xpr) | logic_gates_tb |
+| [32 位 ALU](Lab1/vivado_project/ALU_32bits/ALU_32bits.xpr) | ALU_32bits_tb |
+
+设计源码位于各工程的 *.srcs/sources_1/new，测试平台位于 *.srcs/sim_1/new。打开工程后选择 Run Behavioral Simulation。仓库不保存综合、实现和仿真缓存。首次打开时若提示缺少生成结果，请为 design_1.bd 执行 Generate Output Products，再重新运行综合和实现。
+原工程的 ALU 仅向平台 32 位 gpio_led 接口输出低 2 位。Vivado 会报告位宽警告，未接入的平台输入也可能提示自动置零。
