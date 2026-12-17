@@ -18,3 +18,8 @@ xsim.dir/
 **/bd/*/ip/*/*
 !**/bd/*/ip/*/*.xci
 **/verification/runs/
+/TEMU/build/
+/TEMU/mips_sc/build/
+/TEMU/*.bin
+/TEMU/log.txt
+__pycache__/

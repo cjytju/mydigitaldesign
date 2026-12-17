@@ -1,0 +1,34 @@
+# TEMU · MiniMIPS32_Lite 第 3 组
+
+基于[课程框架](https://gitee.com/wjztju/minimip32-lite/tree/56fc62280ba4af2e56fc61bdbd5b23385e76788a/TEMU)的 TEMU 子目录。第 3 组另需实现 slt、srlv、blez。
+
+## 启动测试
+
+在 Ubuntu 或 WSL 安装 gcc、make、libreadline-dev 和 python3，在此目录运行 make test。测试在临时目录生成小端机器码，执行 lui、ori 和课程结束指令，检查结束 PC 为 0x80000008，并覆盖空数据段、段大小上限和非法文件。无需交叉编译器。该测试只检查启动和结束流程，寄存器结果需要另行验证。
+
+复位 PC 为 0x80000000。代码段与数据段分别从 0x80000000 和 0x80010000 开始，均为 64 KiB。取指时清除虚拟地址最高位。inst.bin 必须包含完整的 32 位指令，data.bin 允许为空。
+
+## 使用课程汇编程序
+
+以下步骤需要先配置 mips-sde-elf 工具链。
+
+### 1. TEMU工程目录介绍
+
+- 目录结构：
+```txt
+   +--mips_sc/              : 测试程序目录
+   |        
+   |--temu/			        : temu源程序目录
+   |
+   |--Makefile			    : make脚本
+```
+
+- 目录"mips_sc"用于保存测试程序，并对其进行编译，包含build和src文件夹，convert.c，default.ld， Makefile文件。目前测试程序仅支持汇编形式。
+
+### 2. TEMU的使用步骤
+
+- (1). 在终端进入目录”mips_sc“，输入“make”，编译测试程序。此时，在TEMU工程根目录下生成两个可加载的二进制文件“inst.bin”和“data.bin”，分别对应测试程序的指令段和数据段。
+- (2). 在终端退回TEMU工程根目录，输入“make run”，编译temu指令集仿真器并启动。
+- (3). 如果需要重新编译测试程序和temu仿真器源代码，请在TEMU工程根目录下输入“make clean”，然后重复前两步。
+- (4). 如果只想编译temu仿真器源代码，请在TEMU工程根目录下输入“make clean-temu”，然后再输入“make run”即可。
+
