@@ -1,6 +1,7 @@
 #include "monitor.h"
 #include "temu.h"
 
+#include <errno.h>
 #include <stdlib.h>
 #include <readline/readline.h>
 #include <readline/history.h>
@@ -36,6 +37,31 @@ static int cmd_q(char *args) {
 	return -1;
 }
 
+static int cmd_si(char *args) {
+	uint32_t count = 1;
+	if (args) {
+		char *end;
+		errno = 0;
+		unsigned long n = strtoul(args, &end, 10);
+		if (args[0] < '0' || args[0] > '9' || errno || *end || !n || n > UINT32_MAX) {
+			puts("Usage: si [N] (positive decimal instruction count)");
+			return 0;
+		}
+		count = (uint32_t)n;
+	}
+	cpu_exec(count);
+	return 0;
+}
+
+static int cmd_info(char *args) {
+	if (args && strcmp(args, "r") == 0) {
+		display_reg();
+	} else {
+		puts("Usage: info r");
+	}
+	return 0;
+}
+
 static int cmd_help(char *args);
 
 static struct {
@@ -45,6 +71,8 @@ static struct {
 } cmd_table [] = {
 	{ "help", "Display informations about all supported commands", cmd_help },
 	{ "c", "Continue the execution of the program", cmd_c },
+	{ "si", "si [N] - Execute N instructions (default 1)", cmd_si },
+	{ "info", "info r - Show the 32 registers and PC", cmd_info },
 	{ "q", "Exit TEMU", cmd_q }
 
 	/* TODO: Add more commands */
@@ -55,7 +83,7 @@ static struct {
 
 static int cmd_help(char *args) {
 	/* extract the first argument */
-	char *arg = strtok(NULL, " ");
+	char *arg = args;
 	int i;
 
 	if(arg == NULL) {
@@ -79,17 +107,21 @@ static int cmd_help(char *args) {
 void ui_mainloop() {
 	while(1) {
 		char *str = rl_gets();
-		char *str_end = str + strlen(str);
+		if (!str) { return; }
+		const char *space = " \t\r\n";
+		size_t len = strlen(str);
+		while (len && strchr(space, str[len - 1])) {
+			str[--len] = '\0';
+		}
+		char *cmd = strtok(str, space);
+		if (!cmd) { continue; }
 
-		/* extract the first token as the command */
-		char *cmd = strtok(str, " ");
-		if(cmd == NULL) { continue; }
-
-		/* treat the remaining string as the arguments,
-		 * which may need further parsing
-		 */
-		char *args = cmd + strlen(cmd) + 1;
-		if(args >= str_end) {
+		/* Keep internal spaces for expression arguments. */
+		char *args = cmd + strlen(cmd);
+		if (args < str + len) {
+			args++;
+			args += strspn(args, space);
+		} else {
 			args = NULL;
 		}
 
