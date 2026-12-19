@@ -54,6 +54,37 @@ class BootTest(unittest.TestCase):
         self.assertEqual(result.stdout.count("Usage: info"), 2)
         self.assertRegex(result.stdout, r"\$pc\s+0x80000000")
 
+    def test_logic_and_zero_extension(self):
+        words = [
+            0x3C08FFFF,  # lui  $t0, 0xffff
+            0x3508A55A,  # ori  $t0, $t0, 0xa55a
+            0x3109F00F,  # andi $t1, $t0, 0xf00f
+            0x340A0FF0,  # ori  $t2, $zero, 0x0ff0
+            0x012A5825,  # or   $t3, $t1, $t2
+            0x010B4026,  # xor  $t0, $t0, $t3 (rd == rs)
+            0x010B6024,  # and  $t4, $t0, $t3
+            0x4A000000,
+        ]
+        result = self.boot(struct.pack("<8I", *words), commands="c\ninfo r\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("HIT GOOD TRAP", result.stdout)
+        regs = dict(re.findall(r"^(\$\w+)\s+(0x\w+)", result.stdout, re.M))
+        self.assertEqual(regs["$t1"], "0x0000a00a")
+        self.assertEqual(regs["$t3"], "0x0000affa")
+        self.assertEqual(regs["$t0"], "0xffff0aa0")
+        self.assertEqual(regs["$t4"], "0x00000aa0")
+
+    def test_zero_is_immutable(self):
+        # Each discarded write would otherwise produce a nonzero result.
+        for word in (0x3C000001, 0x34000001, 0x3100FFFF, 0x01080024,
+                     0x01080025, 0x01000026):
+            with self.subTest(instruction=hex(word)):
+                code = struct.pack("<4I", 0x3408FFFF, word, 0x34090001, 0x4A000000)
+                result = self.boot(code, commands="c\ninfo r\nq\n")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertRegex(result.stdout, r"\$zero\s+0x00000000")
+                self.assertRegex(result.stdout, r"\$t1\s+0x00000001")
+
     def test_invalid_segments(self):
         for code, data, name in [(b"", b"", "inst.bin"), (b"abc", b"", "inst.bin"),
                                  (bytes(65540), b"", "inst.bin"),
