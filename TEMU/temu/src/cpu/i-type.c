@@ -40,3 +40,13 @@ make_helper(andi) {
 	sprintf(assembly, "andi   %s,   %s,   0x%04x",
 		REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), op_src2->imm);
 }
+
+make_helper(addiu) {
+	decode_imm_type(instr);
+	/* Sign-extend before unsigned addition so overflow wraps at 32 bits. */
+	int32_t offset = (int16_t)op_src2->imm;
+	op_src2->val = (uint32_t)offset;
+	write_gpr(op_dest->reg, op_src1->val + op_src2->val);
+	sprintf(assembly, "addiu %s,   %s,   %d",
+		REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), offset);
+}

@@ -40,3 +40,17 @@ make_helper(xor) {
 	sprintf(assembly, "xor   %s,   %s,   %s",
 		REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), REG_NAME(op_src2->reg));
 }
+
+make_helper(addu) {
+	decode_r_type(instr);
+	write_gpr(op_dest->reg, op_src1->val + op_src2->val);
+	sprintf(assembly, "addu  %s,   %s,   %s",
+		REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), REG_NAME(op_src2->reg));
+}
+
+make_helper(slt) {
+	decode_r_type(instr);
+	write_gpr(op_dest->reg, (int32_t)op_src1->val < (int32_t)op_src2->val);
+	sprintf(assembly, "slt   %s,   %s,   %s",
+		REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), REG_NAME(op_src2->reg));
+}

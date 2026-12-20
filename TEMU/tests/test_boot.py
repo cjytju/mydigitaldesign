@@ -77,13 +77,49 @@ class BootTest(unittest.TestCase):
     def test_zero_is_immutable(self):
         # Each discarded write would otherwise produce a nonzero result.
         for word in (0x3C000001, 0x34000001, 0x3100FFFF, 0x01080024,
-                     0x01080025, 0x01000026):
+                     0x01080025, 0x01000026, 0x24000001, 0x01080021, 0x0008002A):
             with self.subTest(instruction=hex(word)):
                 code = struct.pack("<4I", 0x3408FFFF, word, 0x34090001, 0x4A000000)
                 result = self.boot(code, commands="c\ninfo r\nq\n")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertRegex(result.stdout, r"\$zero\s+0x00000000")
                 self.assertRegex(result.stdout, r"\$t1\s+0x00000001")
+
+    def test_addition_wrap_and_sign_extension(self):
+        words = [
+            0x2408FFFF,  # addiu $t0, $zero, -1
+            0x24098000,  # addiu $t1, $zero, -32768
+            0x240A7FFF,  # addiu $t2, $zero, 32767
+            0x250B0001,  # addiu $t3, $t0, 1
+            0x010A6021,  # addu  $t4, $t0, $t2
+            0x3C0D7FFF,  # lui   $t5, 0x7fff
+            0x35ADFFFF,  # ori   $t5, $t5, 0xffff
+            0x25AE0001,  # addiu $t6, $t5, 1
+            0x01AD6821,  # addu  $t5, $t5, $t5
+        ]
+        self.check_arithmetic(words, [0xffffffff, 0xffff8000, 32767, 0,
+                                      32766, 0xfffffffe, 0x80000000])
+
+    def test_signed_less_than(self):
+        words = [
+            0x3C088000,  # lui $t0, 0x8000 (INT_MIN)
+            0x2509FFFF,  # addiu $t1, $t0, -1 (INT_MAX)
+            0x0109502A,  # slt $t2, $t0, $t1
+            0x0128582A,  # slt $t3, $t1, $t0
+            0x0108602A,  # slt $t4, $t0, $t0
+            0x240DFFFF,  # addiu $t5, $zero, -1
+            0x010D682A,  # slt $t5, $t0, $t5
+        ]
+        self.check_arithmetic(words, [0x80000000, 0x7fffffff, 1, 0, 0, 1])
+
+    def check_arithmetic(self, words, expected):
+        code = struct.pack(f"<{len(words)+1}I", *words, 0x4A000000)
+        result = self.boot(code, commands="c\ninfo r\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("HIT GOOD TRAP", result.stdout)
+        regs = dict(re.findall(r"^(\$\w+)\s+(0x\w+)", result.stdout, re.M))
+        for i, value in enumerate(expected):
+            self.assertEqual(regs[f"$t{i}"], f"0x{value:08x}", f"$t{i}")
 
     def test_invalid_segments(self):
         for code, data, name in [(b"", b"", "inst.bin"), (b"abc", b"", "inst.bin"),

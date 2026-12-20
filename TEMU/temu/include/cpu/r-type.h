@@ -4,5 +4,7 @@
 make_helper(and);
 make_helper(or);
 make_helper(xor);
+make_helper(addu);
+make_helper(slt);
 
 #endif
