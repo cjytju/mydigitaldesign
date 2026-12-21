@@ -54,3 +54,19 @@ make_helper(slt) {
 	sprintf(assembly, "slt   %s,   %s,   %s",
 		REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), REG_NAME(op_src2->reg));
 }
+
+make_helper(sll) {
+	decode_r_type(instr);
+	uint32_t shamt = (instr & SHAMT_MASK) >> FUNC_SIZE;
+	write_gpr(op_dest->reg, op_src2->val << shamt);
+	sprintf(assembly, "sll   %s,   %s,   %u",
+		REG_NAME(op_dest->reg), REG_NAME(op_src2->reg), shamt);
+}
+
+make_helper(srlv) {
+	decode_r_type(instr);
+	uint32_t shamt = op_src1->val & 0x1fu;
+	write_gpr(op_dest->reg, op_src2->val >> shamt);
+	sprintf(assembly, "srlv  %s,   %s,   %s",
+		REG_NAME(op_dest->reg), REG_NAME(op_src2->reg), REG_NAME(op_src1->reg));
+}

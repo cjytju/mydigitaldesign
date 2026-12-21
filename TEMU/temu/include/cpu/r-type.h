@@ -6,5 +6,7 @@ make_helper(or);
 make_helper(xor);
 make_helper(addu);
 make_helper(slt);
+make_helper(sll);
+make_helper(srlv);
 
 #endif

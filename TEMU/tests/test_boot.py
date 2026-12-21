@@ -77,7 +77,8 @@ class BootTest(unittest.TestCase):
     def test_zero_is_immutable(self):
         # Each discarded write would otherwise produce a nonzero result.
         for word in (0x3C000001, 0x34000001, 0x3100FFFF, 0x01080024,
-                     0x01080025, 0x01000026, 0x24000001, 0x01080021, 0x0008002A):
+                     0x01080025, 0x01000026, 0x24000001, 0x01080021, 0x0008002A,
+                     0x00080040, 0x00080006):
             with self.subTest(instruction=hex(word)):
                 code = struct.pack("<4I", 0x3408FFFF, word, 0x34090001, 0x4A000000)
                 result = self.boot(code, commands="c\ninfo r\nq\n")
@@ -111,6 +112,27 @@ class BootTest(unittest.TestCase):
             0x010D682A,  # slt $t5, $t0, $t5
         ]
         self.check_arithmetic(words, [0x80000000, 0x7fffffff, 1, 0, 0, 1])
+
+    def test_sll_boundaries_and_nop(self):
+        words = [
+            0x2408FFFF,  # addiu $t0, $zero, -1
+            0x00084800,  # sll $t1, $t0, 0
+            0x000857C0,  # sll $t2, $t0, 31
+            0x00000000,  # nop
+            0x00084100,  # sll $t0, $t0, 4
+        ]
+        self.check_arithmetic(words, [0xfffffff0, 0xffffffff, 0x80000000])
+
+    def test_srlv_uses_low_five_bits(self):
+        for count in (0, 1, 31, 32, 33, 0xffff):
+            with self.subTest(count=count):
+                words = [
+                    0x3C088000,          # lui $t0, 0x8000
+                    0x35080003,          # ori $t0, $t0, 3
+                    0x34090000 | count,  # ori $t1, $zero, count
+                    0x01284806,          # srlv $t1, $t0, $t1
+                ]
+                self.check_arithmetic(words, [0x80000003, 0x80000003 >> (count % 32)])
 
     def check_arithmetic(self, words, expected):
         code = struct.pack(f"<{len(words)+1}I", *words, 0x4A000000)
