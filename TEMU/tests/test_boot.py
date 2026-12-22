@@ -98,7 +98,7 @@ class BootTest(unittest.TestCase):
             0x25AE0001,  # addiu $t6, $t5, 1
             0x01AD6821,  # addu  $t5, $t5, $t5
         ]
-        self.check_arithmetic(words, [0xffffffff, 0xffff8000, 32767, 0,
+        self.check_registers(words, [0xffffffff, 0xffff8000, 32767, 0,
                                       32766, 0xfffffffe, 0x80000000])
 
     def test_signed_less_than(self):
@@ -111,7 +111,7 @@ class BootTest(unittest.TestCase):
             0x240DFFFF,  # addiu $t5, $zero, -1
             0x010D682A,  # slt $t5, $t0, $t5
         ]
-        self.check_arithmetic(words, [0x80000000, 0x7fffffff, 1, 0, 0, 1])
+        self.check_registers(words, [0x80000000, 0x7fffffff, 1, 0, 0, 1])
 
     def test_sll_boundaries_and_nop(self):
         words = [
@@ -121,7 +121,7 @@ class BootTest(unittest.TestCase):
             0x00000000,  # nop
             0x00084100,  # sll $t0, $t0, 4
         ]
-        self.check_arithmetic(words, [0xfffffff0, 0xffffffff, 0x80000000])
+        self.check_registers(words, [0xfffffff0, 0xffffffff, 0x80000000])
 
     def test_srlv_uses_low_five_bits(self):
         for count in (0, 1, 31, 32, 33, 0xffff):
@@ -132,16 +132,48 @@ class BootTest(unittest.TestCase):
                     0x34090000 | count,  # ori $t1, $zero, count
                     0x01284806,          # srlv $t1, $t0, $t1
                 ]
-                self.check_arithmetic(words, [0x80000003, 0x80000003 >> (count % 32)])
+                self.check_registers(words, [0x80000003, 0x80000003 >> (count % 32)])
 
-    def check_arithmetic(self, words, expected):
+    def check_registers(self, words, expected, data=b""):
         code = struct.pack(f"<{len(words)+1}I", *words, 0x4A000000)
-        result = self.boot(code, commands="c\ninfo r\nq\n")
+        result = self.boot(code, data=data, commands="c\ninfo r\nq\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("HIT GOOD TRAP", result.stdout)
         regs = dict(re.findall(r"^(\$\w+)\s+(0x\w+)", result.stdout, re.M))
         for i, value in enumerate(expected):
             self.assertEqual(regs[f"$t{i}"], f"0x{value:08x}", f"$t{i}")
+
+    def test_load_signed_bytes_and_word(self):
+        words = [
+            0x3C088001,  # lui $t0, 0x8001
+            0x25080004,  # addiu $t0, $t0, 4
+            0x8109FFFC,  # lb $t1, -4($t0)
+            0x810AFFFD,  # lb $t2, -3($t0)
+            0x810BFFFE,  # lb $t3, -2($t0)
+            0x8D00FFFC,  # lw $zero, -4($t0)
+            0x8100FFFF,  # lb $zero, -1($t0)
+            0x00006025,  # or $t4, $zero, $zero
+            0x8D08FFFC,  # lw $t0, -4($t0)
+        ]
+        self.check_registers(words, [0x42ff807f, 127, 0xffffff80, 0xffffffff, 0],
+                             data=bytes.fromhex("7f 80 ff 42"))
+
+    def test_word_store_and_byte_replacement(self):
+        words = [
+            0x3C088001,  # lui $t0, 0x8001
+            0x25080008,  # addiu $t0, $t0, 8
+            0x3C094455,  # lui $t1, 0x4455
+            0x35296677,  # ori $t1, $t1, 0x6677
+            0xAD09FFFC,  # sw $t1, -4($t0)
+            0x810AFFFC,  # lb $t2, -4($t0)
+            0x810BFFFF,  # lb $t3, -1($t0)
+            0xA109FFFF,  # sb $t1, -1($t0) at end of burst
+            0x8D0CFFFC,  # lw $t4, -4($t0)
+            0x8D0D0000,  # lw $t5, 0($t0) must remain unchanged
+        ]
+        self.check_registers(words, [0x80010008, 0x44556677, 0x77, 0x44,
+                                      0x77556677, 0xdeadbeef],
+                             data=struct.pack("<III", 0, 0, 0xdeadbeef))
 
     def test_invalid_segments(self):
         for code, data, name in [(b"", b"", "inst.bin"), (b"abc", b"", "inst.bin"),

@@ -50,3 +50,31 @@ make_helper(addiu) {
 	sprintf(assembly, "addiu %s,   %s,   %d",
 		REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), offset);
 }
+
+static uint32_t memory_address(const char *name) {
+	decode_imm_type(instr);
+	int32_t offset = (int16_t)op_src2->imm;
+	sprintf(assembly, "%s    %s,   %d(%s)", name, REG_NAME(op_dest->reg),
+		offset, REG_NAME(op_src1->reg));
+	return (op_src1->val + (uint32_t)offset) & 0x7fffffffu;
+}
+
+make_helper(lw) {
+	uint32_t addr = memory_address("lw");
+	write_gpr(op_dest->reg, mem_read(addr, 4));
+}
+
+make_helper(sw) {
+	uint32_t addr = memory_address("sw");
+	mem_write(addr, 4, reg_w(op_dest->reg));
+}
+
+make_helper(lb) {
+	uint32_t addr = memory_address("lb");
+	write_gpr(op_dest->reg, (uint32_t)(int8_t)mem_read(addr, 1));
+}
+
+make_helper(sb) {
+	uint32_t addr = memory_address("sb");
+	mem_write(addr, 1, reg_w(op_dest->reg) & 0xffu);
+}
