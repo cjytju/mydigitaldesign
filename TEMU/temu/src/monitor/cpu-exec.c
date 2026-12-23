@@ -52,9 +52,9 @@ void cpu_exec(volatile uint32_t n) {
 
 		/* Execute one instruction, including instruction fetch,
 		 * instruction decode, and the actual execution. */
+		cpu.next_pc = cpu.pc + 4;
 		exec(pc);
-
-		cpu.pc += 4;
+		cpu.pc = cpu.next_pc;
 
 #ifdef DEBUG
 		print_bin_instr(pc_temp);

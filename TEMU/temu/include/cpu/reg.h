@@ -21,6 +21,7 @@ typedef struct {
 	uint32_t t8, t9, k1, k2, gp, sp, fp, ra;
      };
 	uint32_t pc;
+	uint32_t next_pc;
 	uint32_t hi, lo;
 
 } CPU_state;

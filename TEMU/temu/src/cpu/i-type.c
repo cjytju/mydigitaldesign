@@ -1,4 +1,5 @@
 #include "helper.h"
+#include "special.h"
 #include "monitor.h"
 #include "reg.h"
 
@@ -77,4 +78,45 @@ make_helper(lb) {
 make_helper(sb) {
 	uint32_t addr = memory_address("sb");
 	mem_write(addr, 1, reg_w(op_dest->reg) & 0xffu);
+}
+
+/* MiniMIPS32_Lite: offset is relative to the instruction after the branch. */
+static void branch(const char *name, bool taken, bool compare_zero) {
+	int32_t offset = (int16_t)(instr & IMM_MASK);
+	uint32_t target = cpu.pc + 4u + (uint32_t)(offset * 4);
+	if (taken) {
+		cpu.next_pc = target;
+	}
+	if (compare_zero) {
+		sprintf(assembly, "%s  %s, 0x%08x", name, REG_NAME(op_src1->reg), target);
+	} else {
+		sprintf(assembly, "%s   %s, %s, 0x%08x", name,
+			REG_NAME(op_src1->reg), REG_NAME(op_src2->reg), target);
+	}
+}
+
+static void decode_branch(void) {
+	decode_imm_type(instr);
+	op_src2->type = OP_TYPE_REG;
+	op_src2->reg = op_dest->reg;
+	op_src2->val = reg_w(op_src2->reg);
+}
+
+make_helper(beq) {
+	decode_branch();
+	branch("beq", op_src1->val == op_src2->val, false);
+}
+
+make_helper(bne) {
+	decode_branch();
+	branch("bne", op_src1->val != op_src2->val, false);
+}
+
+make_helper(blez) {
+	decode_branch();
+	if (op_src2->reg != R_ZERO) {
+		inv(pc);
+		return;
+	}
+	branch("blez", (int32_t)op_src1->val <= 0, true);
 }

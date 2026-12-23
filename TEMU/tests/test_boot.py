@@ -175,6 +175,37 @@ class BootTest(unittest.TestCase):
                                       0x77556677, 0xdeadbeef],
                              data=struct.pack("<III", 0, 0, 0xdeadbeef))
 
+    def test_branch_decisions(self):
+        # A taken branch skips the marker, a fall-through executes it.
+        cases = [
+            (0x11090001, 7, 7, True),   # beq $t0, $t1, +1
+            (0x11090001, 7, 8, False),
+            (0x15090001, 7, 7, False),  # bne $t0, $t1, +1
+            (0x15090001, 7, 8, True),
+            (0x19000001, -1, 0, True),  # blez $t0, +1
+            (0x19000001, 0, 0, True),
+            (0x19000001, 1, 0, False),
+        ]
+        for branch, a, b, taken in cases:
+            with self.subTest(branch=hex(branch), a=a, b=b):
+                words = [0x24080000 | (a & 0xffff), 0x24090000 | b,
+                         branch, 0x240a0001]
+                self.check_registers(words, [a & 0xffffffff, b, int(not taken)])
+
+    def test_backward_branch_and_single_step(self):
+        code = struct.pack("<4I",
+                           0x24080002,  # addiu $t0, $zero, 2
+                           0x2508ffff,  # addiu $t0, $t0, -1
+                           0x1500fffe,  # bne $t0, $zero, -2
+                           0x4a000000)
+        result = self.boot(code, commands="si 3\ninfo r\nsi 2\ninfo r\nc\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(re.findall(r"^\$pc\s+(0x\w+)", result.stdout, re.M),
+                         ["0x80000004", "0x8000000c"])
+        self.assertEqual(re.findall(r"^\$t0\s+(0x\w+)", result.stdout, re.M),
+                         ["0x00000001", "0x00000000"])
+        self.assertIn("HIT GOOD TRAP", result.stdout)
+
     def test_invalid_segments(self):
         for code, data, name in [(b"", b"", "inst.bin"), (b"abc", b"", "inst.bin"),
                                  (bytes(65540), b"", "inst.bin"),
