@@ -20,7 +20,11 @@
 
 ## 使用课程汇编程序
 
-以下步骤需要先配置 mips-sde-elf 工具链。
+默认使用课程 mips-sde-elf 工具链。Ubuntu 24.04 也可安装 gcc-mipsel-linux-gnu 和 binutils-mipsel-linux-gnu，执行 `export CROSS_COMPILE=mipsel-linux-gnu-`。在 TEMU 目录执行 `make test-asm`，会在临时目录交叉编译并运行 logic.S 和 mem.S，不覆盖现有二进制文件。
+
+手动验证时执行 `make -C mips_sc USER_PROGRAM=mem`，再执行 `make run USER_PROGRAM=mem`。输入 `c` 后用 `x 3 $s0` 检查数据段，第一个字应为 0xffeeddcc，第三个字应为 0x44556677。
+
+`x N ADDRESS` 从起始地址连续读取 N 个 4 字节字。地址支持十进制、十六进制、通用寄存器和 $pc，例如 `x 4 $pc`。当前可扫描代码段和数据段，接受虚拟地址及清除最高位后的物理地址，越界请求会整体拒绝。
 
 ### 1. TEMU工程目录介绍
 

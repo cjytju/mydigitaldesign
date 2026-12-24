@@ -206,6 +206,26 @@ class BootTest(unittest.TestCase):
                          ["0x00000001", "0x00000000"])
         self.assertIn("HIT GOOD TRAP", result.stdout)
 
+    def test_scan_words(self):
+        code = struct.pack("<II", 0x3c088001, 0x4a000000)
+        result = self.boot(code, bytes.fromhex("78 56 34 12 ff 00 aa bb"),
+                           "x 2 $pc\nsi\nx 2   $t0\nx 1 65536\nx 1 0X80010004\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(re.findall(r"^0x.*", result.stdout, re.M), [
+            "0x80000000: 0x3c088001", "0x80000004: 0x4a000000",
+            "0x80010000: 0x12345678", "0x80010004: 0xbbaa00ff",
+            "0x00010000: 0x12345678", "0x80010004: 0xbbaa00ff"])
+
+    def test_invalid_scan_recovers(self):
+        result = self.boot(commands="x\nx 0 0\nx -1 0\nx 1 $bad\nx 1 0x100000000\n"
+                           "x 2 0x8001fffc\nx 4294967296 0\nx 1 0x8001fffc\nc\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("Usage: x"), 5)
+        self.assertEqual(result.stdout.count("Scan outside"), 2)
+        self.assertEqual(re.findall(r"^0x.*", result.stdout, re.M),
+                         ["0x8001fffc: 0x00000000"])
+        self.assertIn("HIT GOOD TRAP", result.stdout)
+
     def test_invalid_segments(self):
         for code, data, name in [(b"", b"", "inst.bin"), (b"abc", b"", "inst.bin"),
                                  (bytes(65540), b"", "inst.bin"),

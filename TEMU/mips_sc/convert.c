@@ -8,17 +8,14 @@ int main(int argc, char* argv[])
 	FILE *in;
 	FILE *out;
 
-	uint8_t *file_bin_name = malloc(80);
-	uint8_t *file_data_name = malloc(80);
-
-	int i,j,k,n;
+	if (argc != 3) return EXIT_FAILURE;
+	int n;
 	unsigned char mem[32];
 
-	strcat(file_bin_name, argv[1]);  
-	strcat(file_data_name, argv[2]);
-
-    	in = fopen(file_bin_name, "rb");
+	in = fopen(argv[1], "rb");
+	if (!in) return EXIT_FAILURE;
     	out = fopen("inst_rom.coe","w");
+	if (!out) return EXIT_FAILURE;
 
 	fprintf(out, "memory_initialization_radix = 16;\n");
 	fprintf(out, "memory_initialization_vector =\n");
@@ -29,8 +26,10 @@ int main(int argc, char* argv[])
 	fclose(in);
 	fclose(out);
 
-    in = fopen(file_data_name, "rb");
+    in = fopen(argv[2], "rb");
+    if (!in) return EXIT_FAILURE;
     out = fopen("data_ram.coe","w");
+	if (!out) return EXIT_FAILURE;
 
 	fprintf(out, "memory_initialization_radix = 16;\n");
 	fprintf(out, "memory_initialization_vector =\n");

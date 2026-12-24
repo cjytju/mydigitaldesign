@@ -54,3 +54,7 @@ clean:
 .PHONY: test
 test: $(BUILD_DIR)$(TEMU_TARGET)
 	python3 -m unittest discover -s tests -v
+
+.PHONY: test-asm
+test-asm: $(BUILD_DIR)$(TEMU_TARGET)
+	python3 tests/assembly.py -v
