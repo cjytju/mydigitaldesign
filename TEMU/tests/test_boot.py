@@ -226,6 +226,42 @@ class BootTest(unittest.TestCase):
                          ["0x8001fffc: 0x00000000"])
         self.assertIn("HIT GOOD TRAP", result.stdout)
 
+    def test_expression_precedence(self):
+        cases = [
+            ("2+3*4", 14), ("(2+3)*4", 20), ("24 / 4 / 2", 3),
+            ("12-6-4", 2), ("0xFFFFFFFF + 1", 0), ("-1", 0xffffffff),
+            ("2 * -3 + 7", 1), ("!!2", 1), ("0 || 1 && 0", 0),
+            ("1 || 0 && 0", 1), ("!0 == 1 && 2 != 3", 1),
+            ("0X10 >= 016 && 3 < 4 && 2 <= 3 && 4 > 1", 1),
+            ("0 && (1/0)", 0), ("1 || *0xffffffff", 1),
+        ]
+        result = self.boot(commands="".join(f"p {e}\n" for e, _ in cases) + "q\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(re.findall(r"^\d+ \(0x\w+\)", result.stdout, re.M),
+                         [f"{v} (0x{v:08x})" for _, v in cases])
+
+    def test_registers_dereference_and_scan(self):
+        code = struct.pack("<II", 0x3c088001, 0x4a000000)
+        result = self.boot(code, struct.pack("<II", 2, 19),
+                           "p *$pc\nsi\np $pc == 0x80000004\n"
+                           "p *$t0 * *($t0 + 4)\nx 1 ($t0 + 2*2)\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("(0x3c088001)", result.stdout)
+        self.assertIn("1 (0x00000001)", result.stdout)
+        self.assertIn("38 (0x00000026)", result.stdout)
+        self.assertIn("0x80010004: 0x00000013", result.stdout)
+
+    def test_expression_errors_recover(self):
+        bad = ["", "()", "(1", "1)", "$t00", "$bad", "1 2", "1/0", "0x",
+               "0x100000000", "1 || (2+)", "*0x8001fffd", "!"*200+"1", "2+"]
+        result = self.boot(commands="".join(f"p {e}\n" for e in bad)
+                           + "x 1 4/0\np 6*7\nc\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("Invalid expression"), len(bad))
+        self.assertIn("Usage: x", result.stdout)
+        self.assertIn("42 (0x0000002a)", result.stdout)
+        self.assertIn("HIT GOOD TRAP", result.stdout)
+
     def test_invalid_segments(self):
         for code, data, name in [(b"", b"", "inst.bin"), (b"abc", b"", "inst.bin"),
                                  (bytes(65540), b"", "inst.bin"),

@@ -3,6 +3,8 @@
 
 #include "common.h"
 
-uint32_t expr(char *, bool *);
+#define DEBUG_MEM_SIZE (2u * 65536u)
+
+uint32_t expr(const char *, bool *);
 
 #endif

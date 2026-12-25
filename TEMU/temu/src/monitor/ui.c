@@ -1,4 +1,5 @@
 #include "monitor.h"
+#include "expr.h"
 #include "temu.h"
 
 #include <errno.h>
@@ -62,29 +63,12 @@ static int cmd_info(char *args) {
 	return 0;
 }
 
-/* Accept simple addresses until the full expression evaluator is ready. */
-static bool scan_address(const char *s, uint32_t *address) {
-	if (*s == '$') {
-		if (strcmp(s, "$pc") == 0) {
-			*address = cpu.pc;
-			return true;
-		}
-		for (int i = 0; i < 32; i++) {
-			if (strcmp(s, regfile[i]) == 0) {
-				*address = reg_w(i);
-				return true;
-			}
-		}
-		return false;
-	}
-	if (*s < '0' || *s > '9') return false;
-	char *end;
-	errno = 0;
-	int base = s[0] == '0' && (s[1] == 'x' || s[1] == 'X') ? 16 : 10;
-	unsigned long value = strtoul(s, &end, base);
-	if (errno || *end || value > UINT32_MAX) return false;
-	*address = (uint32_t)value;
-	return true;
+static int cmd_p(char *args) {
+	bool ok;
+	uint32_t value = expr(args, &ok);
+	if (ok) printf("%u (0x%08x)\n", value, value);
+	else puts("Invalid expression");
+	return 0;
 }
 
 static int cmd_x(char *args) {
@@ -95,11 +79,13 @@ static int cmd_x(char *args) {
 	unsigned long n = strtoul(args, &end, 10);
 	if (errno || !n || (*end != ' ' && *end != '\t')) goto usage;
 	end += strspn(end, " \t");
-	if (!scan_address(end, &addr)) goto usage;
+	bool ok;
+	addr = expr(end, &ok);
+	if (!ok) goto usage;
 
 	/* Check the entire scan before touching the two 64 KiB segments. */
 	uint32_t phys = addr & 0x7fffffffu;
-	const uint32_t limit = 2u * 65536;
+	const uint32_t limit = DEBUG_MEM_SIZE;
 	if (phys >= limit || n > (limit - phys) / 4) {
 		puts("Scan outside code/data memory");
 		return 0;
@@ -110,7 +96,7 @@ static int cmd_x(char *args) {
 	return 0;
 
 usage:
-	puts("Usage: x N ADDRESS (decimal, hex or register)");
+	puts("Usage: x N EXPR");
 	return 0;
 }
 
@@ -125,7 +111,8 @@ static struct {
 	{ "c", "Continue the execution of the program", cmd_c },
 	{ "si", "si [N] - Execute N instructions (default 1)", cmd_si },
 	{ "info", "info r - Show the 32 registers and PC", cmd_info },
-	{ "x", "x N ADDRESS - Display N consecutive 4-byte words", cmd_x },
+	{ "p", "p EXPR - Evaluate a 32-bit expression", cmd_p },
+	{ "x", "x N EXPR - Display N consecutive 4-byte words", cmd_x },
 	{ "q", "Exit TEMU", cmd_q }
 
 	/* TODO: Add more commands */
