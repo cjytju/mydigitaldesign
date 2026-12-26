@@ -1,4 +1,5 @@
 #include "monitor.h"
+#include "watchpoint.h"
 #include "expr.h"
 #include "temu.h"
 
@@ -57,8 +58,10 @@ static int cmd_si(char *args) {
 static int cmd_info(char *args) {
 	if (args && strcmp(args, "r") == 0) {
 		display_reg();
+	} else if (args && strcmp(args, "w") == 0) {
+		list_watchpoints();
 	} else {
-		puts("Usage: info r");
+		puts("Usage: info r|w");
 	}
 	return 0;
 }
@@ -100,6 +103,25 @@ usage:
 	return 0;
 }
 
+static int cmd_w(char *args) {
+	add_watchpoint(args);
+	return 0;
+}
+
+static int cmd_d(char *args) {
+	if (args && *args >= '0' && *args <= '9') {
+		char *end;
+		errno = 0;
+		unsigned long id = strtoul(args, &end, 10);
+		if (!errno && !*end && id <= UINT32_MAX) {
+			delete_watchpoint(id);
+			return 0;
+		}
+	}
+	puts("Usage: d N");
+	return 0;
+}
+
 static int cmd_help(char *args);
 
 static struct {
@@ -110,7 +132,9 @@ static struct {
 	{ "help", "Display informations about all supported commands", cmd_help },
 	{ "c", "Continue the execution of the program", cmd_c },
 	{ "si", "si [N] - Execute N instructions (default 1)", cmd_si },
-	{ "info", "info r - Show the 32 registers and PC", cmd_info },
+	{ "info", "info r|w - Show registers or watchpoints", cmd_info },
+	{ "w", "w EXPR - Stop when the value changes", cmd_w },
+	{ "d", "d N - Delete watchpoint N", cmd_d },
 	{ "p", "p EXPR - Evaluate a 32-bit expression", cmd_p },
 	{ "x", "x N EXPR - Display N consecutive 4-byte words", cmd_x },
 	{ "q", "Exit TEMU", cmd_q }

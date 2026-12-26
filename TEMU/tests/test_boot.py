@@ -262,6 +262,55 @@ class BootTest(unittest.TestCase):
         self.assertIn("42 (0x0000002a)", result.stdout)
         self.assertIn("HIT GOOD TRAP", result.stdout)
 
+    def test_simultaneous_watchpoints_and_resume(self):
+        result = self.boot(commands="w $t0\nw $t0 + 1\nsi 10\ninfo w\n"
+                           "d 0\nc\ninfo w\nd 1\ninfo w\nc\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("Watchpoint 0 triggered"), 1)
+        self.assertEqual(result.stdout.count("Watchpoint 1 triggered"), 2)
+        self.assertIn("0\t$t0\t0x12340000", result.stdout)
+        self.assertIn("1\t$t0 + 1\t0x12340001", result.stdout)
+        self.assertIn("Old value = 0x12340001\nNew value = 0x12345679", result.stdout)
+        self.assertIn("No watchpoints", result.stdout)
+        self.assertIn("HIT GOOD TRAP", result.stdout)
+
+    def test_pc_breakpoint(self):
+        result = self.boot(commands="w $pc == 0x80000004\nc\ninfo r\nd 0\nc\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Old value = 0x00000000\nNew value = 0x00000001", result.stdout)
+        self.assertRegex(result.stdout, r"\$pc\s+0x80000004")
+        self.assertRegex(result.stdout, r"\$t0\s+0x12340000")
+        self.assertIn("HIT GOOD TRAP", result.stdout)
+
+    def test_watchpoint_pool_and_bad_arguments(self):
+        commands = ("w\nw $bad\nd -1\nd 2x\nd 0\n" + "w $pc\n"*32
+                    + "w 1\nd 15\nw $t0\ninfo w\nq\n")
+        result = self.boot(commands=commands)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("Invalid watch expression"), 2)
+        self.assertEqual(result.stdout.count("Usage: d N"), 2)
+        self.assertIn("No watchpoint 0", result.stdout)
+        self.assertEqual(result.stdout.count("Watchpoint pool full"), 1)
+        self.assertIn("15\t$t0\t0x00000000", result.stdout)
+        self.assertEqual(result.stdout.count("\t$pc\t"), 31)
+
+    def test_watchpoint_invalid_then_recovers(self):
+        code = struct.pack("<4I", 0x24080001, 0, 0x24080000, 0x4a000000)
+        result = self.boot(code, commands="w 1 / (1 - $t0)\nc\ninfo w\nc\nc\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("Watchpoint 0 triggered"), 2)
+        self.assertIn("New value unavailable", result.stdout)
+        self.assertIn("Old value unavailable\nNew value = 0x00000001", result.stdout)
+        self.assertIn("HIT GOOD TRAP", result.stdout)
+
+    def test_memory_watchpoint(self):
+        code = struct.pack("<4I", 0x3c088001, 0x2409002a, 0xad090000, 0x4a000000)
+        result = self.boot(code, commands="w *0x80010000\nc\ninfo w\nc\nc\nq\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0\t*0x80010000\t0x0000002a", result.stdout)
+        self.assertEqual(result.stdout.count("HIT GOOD TRAP"), 1)
+        self.assertIn("execution has ended", result.stdout)
+
     def test_invalid_segments(self):
         for code, data, name in [(b"", b"", "inst.bin"), (b"abc", b"", "inst.bin"),
                                  (bytes(65540), b"", "inst.bin"),

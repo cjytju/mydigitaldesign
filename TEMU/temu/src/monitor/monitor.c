@@ -1,11 +1,11 @@
 #include "temu.h"
+#include "watchpoint.h"
 #include <stdlib.h>
 
 #define ENTRY_START 0x80000000
 
 char *exec_file;
 
-void init_wp_pool();
 void init_ddr3();
 
 FILE *log_fp = NULL;
