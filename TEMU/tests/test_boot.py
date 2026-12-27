@@ -311,6 +311,33 @@ class BootTest(unittest.TestCase):
         self.assertEqual(result.stdout.count("HIT GOOD TRAP"), 1)
         self.assertIn("execution has ended", result.stdout)
 
+    def test_trace_resume_and_filtering(self):
+        words = [
+            0x34080001,  # ori $t0, $zero, 1
+            0x35080000,  # same value is still a write
+            0x340000ff,  # discarded write to $zero
+            0x15080001,  # bne not taken
+            0x11080001,  # beq taken
+            0x340900ff,  # skipped under the no-delay-slot model
+            0x2409ffff,  # addiu $t1, $zero, -1
+            0x4a000000,
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "inst.bin").write_bytes(struct.pack("<8I", *words))
+            Path(tmp, "data.bin").write_bytes(b"")
+            trace = Path(tmp, "golden_trace.txt")
+            trace.write_text("stale\n")
+            result = subprocess.run([EMU, "trace"], cwd=tmp, text=True,
+                                    input="si\nw $t1\nc\nc\nq\n", capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Watchpoint 0 triggered", result.stdout)
+            self.assertIn("HIT GOOD TRAP", result.stdout)
+            self.assertEqual(trace.read_text().splitlines(), [
+                "reference: PC = 0x80000000, wb_rf_wnum = 0x08, wb_rf_wdata = 0x00000001",
+                "reference: PC = 0x80000004, wb_rf_wnum = 0x08, wb_rf_wdata = 0x00000001",
+                "reference: PC = 0x80000018, wb_rf_wnum = 0x09, wb_rf_wdata = 0xffffffff",
+            ])
+
     def test_invalid_segments(self):
         for code, data, name in [(b"", b"", "inst.bin"), (b"abc", b"", "inst.bin"),
                                  (bytes(65540), b"", "inst.bin"),

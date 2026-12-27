@@ -37,12 +37,9 @@ static inline int check_reg_index(int index) {
 #define reg_h(index) (cpu.gpr[check_reg_index(index)]._16)
 #define reg_b(index) (cpu.gpr[check_reg_index(index)]._8)
 
-/* MIPS discards writes to $zero. */
-static inline void write_gpr(unsigned index, uint32_t value) {
-	if (index != R_ZERO) {
-		reg_w(index) = value;
-	}
-}
+void open_trace(void);
+void flush_trace(void);
+void write_gpr(unsigned index, uint32_t value);
 
 extern const char* regfile[];
 

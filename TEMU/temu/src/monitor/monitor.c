@@ -65,6 +65,7 @@ void restart() {
 
 	/* Read the entry code into memory. */
 	load_entry();
+	open_trace();
 
 	/* Set the initial instruction pointer. */
 	cpu.pc = ENTRY_START;

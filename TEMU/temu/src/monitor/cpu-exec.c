@@ -68,8 +68,9 @@ void cpu_exec(volatile uint32_t n) {
 
 		if (temu_state == RUNNING && check_watchpoints()) temu_state = STOP;
 
-		if(temu_state != RUNNING) { return; }
+		if (temu_state != RUNNING) break;
 	}
 
+	flush_trace();
 	if(temu_state == RUNNING) { temu_state = STOP; }
 }

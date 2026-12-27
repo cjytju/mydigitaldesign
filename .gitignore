@@ -22,4 +22,5 @@ xsim.dir/
 /TEMU/mips_sc/build/
 /TEMU/*.bin
 /TEMU/log.txt
+/TEMU/golden_trace.txt
 __pycache__/
