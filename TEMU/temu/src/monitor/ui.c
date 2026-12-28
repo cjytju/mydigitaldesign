@@ -21,6 +21,18 @@ char* rl_gets() {
 		line_read = NULL;
 	}
 
+	/* Frame console responses for the local GUI without echo or history. */
+	if (getenv("TEMU_GUI")) {
+		size_t capacity = 0;
+		puts("@TEMU_READY");
+		fflush(stdout);
+		if (getline(&line_read, &capacity, stdin) < 0) {
+			free(line_read);
+			line_read = NULL;
+		}
+		return line_read;
+	}
+
 	line_read = readline("(temu) ");
 
 	if (line_read && *line_read) {

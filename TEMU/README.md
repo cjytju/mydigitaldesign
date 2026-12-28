@@ -1,6 +1,23 @@
 # TEMU · MiniMIPS32_Lite 第 3 组
 
-基于[课程框架](https://gitee.com/wjztju/minimip32-lite/tree/56fc62280ba4af2e56fc61bdbd5b23385e76788a/TEMU)的 TEMU 子目录。第 3 组另需实现 slt、srlv、blez。
+基于[课程框架](https://gitee.com/wjztju/minimip32-lite/tree/56fc62280ba4af2e56fc61bdbd5b23385e76788a/TEMU)的 TEMU 子目录。第 3 组已实现 14 条必做指令和 slt、srlv、blez。
+
+## 图形调试器
+
+在 Ubuntu 或 WSL Ubuntu 的 TEMU 目录准备核心和第 3 组示例。以下命令使用 Ubuntu 的 MIPS 小端工具链，若已配置课程工具链，省去 export 一行。编译示例会替换当前的 inst.bin 和 data.bin，请先保存自定义输入。
+
+    export CROSS_COMPILE=mipsel-linux-gnu-
+    make build/temu
+    make -C mips_sc USER_PROGRAM=group3
+
+Windows 下在同一目录用带 Tk 的 Windows Python 运行 python gui.py，程序通过 wsl.exe -d Ubuntu 调用核心。Linux 桌面安装 python3-tk 后运行 python3 gui.py。两种方式均直接使用编译出的 TEMU，不需要网络服务。
+
+1. 点击单步，PC 应变为 0x80000004，$s0 为 0x80010000。浅绿色标出发生变化的寄存器行。
+2. 添加 $t0 监视点，点击运行，检查在 0x80000008 暂停。选中该监视点并删除。
+3. 内存输入框填写 $s0，点击运行至结束。检查首字 0x0000ff80、$v0 为 0x0000002a、golden_trace.txt 共 13 行。底部可输入表达式求值。
+4. 运行按每批最多 256 条执行，每条均检查监视点。手动暂停在批次间生效。复位会重启核心，重新加载两个 bin 文件，清空监视点并重写 Trace。
+
+使用上述 group3 输入时，Windows 执行 python tests/gui_smoke.py 可启动真实窗口并自动验证上述操作及循环暂停。Linux 图形环境使用 python3。测试在 build 下的临时副本中执行。
 
 ## 启动测试
 
